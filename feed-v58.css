@@ -188,7 +188,7 @@
 }
 @media (max-width: 620px) {
   .news-card {
-    height: 296px;
+    height: 320px;
   }
   .news-card .news-body {
     padding: 11px 12px;
