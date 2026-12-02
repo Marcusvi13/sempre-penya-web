@@ -132,3 +132,77 @@
     font-size: .58rem;
   }
 }
+
+
+/* Compact previews: one stable card height for every news source, including
+   long interviews. All original text stays in the DOM; only its preview is
+   visually clamped, with the full article accessible from the links. */
+.news-card {
+  height: 248px;
+}
+.news-card .news-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.news-card .news-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.news-card .news-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.news-card .news-context {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.news-card .news-bottom {
+  margin-top: auto;
+  flex: 0 0 auto;
+}
+.news-card .news-media-actions {
+  flex: 0 0 auto;
+  min-height: 34px;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+}
+.news-card .news-media-actions::-webkit-scrollbar {
+  display: none;
+}
+.news-card .news-media-actions .read-button {
+  flex: 0 0 auto;
+}
+@media (max-width: 620px) {
+  .news-card {
+    height: 238px;
+  }
+  .news-card .news-body {
+    padding: 11px 12px;
+  }
+  .news-card .news-title {
+    margin-top: 6px;
+  }
+  .news-card .news-context {
+    margin-top: 5px;
+    line-height: 1.35;
+  }
+  .news-card .news-bottom {
+    gap: 5px;
+  }
+  .news-card .news-media-actions {
+    margin-top: 5px;
+  }
+}
