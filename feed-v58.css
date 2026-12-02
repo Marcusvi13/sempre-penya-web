@@ -138,7 +138,7 @@
    long interviews. All original text stays in the DOM; only its preview is
    visually clamped, with the full article accessible from the links. */
 .news-card {
-  height: 248px;
+  height: 300px;
 }
 .news-card .news-body {
   display: flex;
@@ -161,6 +161,7 @@
   white-space: nowrap;
 }
 .news-card .news-context {
+  flex-shrink: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -187,7 +188,7 @@
 }
 @media (max-width: 620px) {
   .news-card {
-    height: 260px;
+    height: 296px;
   }
   .news-card .news-body {
     padding: 11px 12px;
