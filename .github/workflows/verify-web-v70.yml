@@ -17,3 +17,16 @@ jobs:
           node --check app.js
           node --check calendar-stats.js
           node --test tests/test-web-v70-parity.cjs tests/test-admin-importance-save.cjs tests/test-social-media-links.cjs tests/test-review-pair.cjs tests/test-review-ui-flow.cjs
+
+      - name: Validate actual responsive layout in Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 > /tmp/penya-web-server.log 2>&1 &
+          node tests/test-web-v70-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-v70-responsive-screenshots
+          path: /tmp/penya-v70-*.png
+          if-no-files-found: warn
