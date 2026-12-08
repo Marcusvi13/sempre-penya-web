@@ -96,5 +96,5 @@ test("Legacy media links remain compatible", () => {
 
 test("Web cache bust follows code revision", ()=>{
   const html=fs.readFileSync("index.html","utf8");
-  assert.match(html,/app\\.js\\?v=18/);
+  assert.match(html,/app\.js\?v=18/);
 });
