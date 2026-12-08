@@ -105,11 +105,8 @@
   };
 
   function localDateKey() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('ca-ES',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(({type,value})=>[type,value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
   }
 
   function gameDay(game) {
@@ -142,9 +139,9 @@
       document.body.insertAdjacentHTML('beforeend', `
         <div id="calendar-modal" class="feature-modal-backdrop" hidden>
           <section class="feature-modal calendar-modal-card" role="dialog" aria-modal="true" aria-labelledby="calendar-title">
-            <div class="feature-modal-heading">
-              <div><p class="feature-kicker">SEMPRE PENYA</p><h2 id="calendar-title">Calendari</h2></div>
-              <button class="feature-close" id="calendar-close" type="button" aria-label="Tanca">×</button>
+            <div class="feature-modal-heading parity-feature-header">
+              <div class="feature-brand"><img src="cjb_logo.png?v=3" alt="Escut del Club Joventut"><div><h2 id="calendar-title">Calendari</h2><button class="feature-back" id="calendar-close" type="button">← Notícies</button></div></div>
+              <div class="standings-actions"><a href="https://acb.com/es/liga/clasificacion" target="_blank" rel="noopener noreferrer">Classi ACB</a><a href="https://www.championsleague.basketball/en/standings" target="_blank" rel="noopener noreferrer">Classi BCL</a></div>
             </div>
             <p id="calendar-message" class="feature-inline-message" hidden></p>
             <div id="calendar-list" class="calendar-list" aria-live="polite"></div>
@@ -153,9 +150,8 @@
 
         <div id="stats-modal" class="feature-modal-backdrop" hidden>
           <section class="feature-modal stats-modal-card" role="dialog" aria-modal="true" aria-labelledby="stats-title">
-            <div class="feature-modal-heading">
-              <div><p class="feature-kicker">SEMPRE PENYA</p><h2 id="stats-title">Estadístiques Temporada</h2></div>
-              <button class="feature-close" id="stats-close" type="button" aria-label="Tanca">×</button>
+            <div class="feature-modal-heading parity-feature-header">
+              <div class="feature-brand"><img src="cjb_logo.png?v=3" alt="Escut del Club Joventut"><div><h2 id="stats-title">Estadístiques Temporada</h2><button class="feature-back" id="stats-close" type="button">← Notícies</button></div></div>
             </div>
 
             <div class="stats-controls">
@@ -255,11 +251,13 @@
     const today = localDateKey();
     const future = games.filter((game) => !game.played && gameDay(game) >= today);
     const next = future[0] || null;
-    const nextDay = next ? gameDay(next) : '9999-12-31';
-    const playedBeforeNext = games.filter((game) => game.played && gameDay(game) < nextDay);
-    const previous = playedBeforeNext.slice(-2);
-    const older = playedBeforeNext.slice(0, -2);
-    const later = next ? future.slice(1) : [];
+    // Preserve every calendar entry, including already played games on the
+    // same day, postponed matches and past fixtures still lacking a result.
+    const nextIndex=next ? games.indexOf(next) : games.length;
+    const before=games.slice(0,nextIndex);
+    const previous=before.slice(-2);
+    const older=before.slice(0,-2);
+    const later=next ? games.slice(nextIndex+1) : [];
 
     list.replaceChildren();
     if (older.length) {
@@ -275,14 +273,14 @@
       previous.forEach((game) => list.append(gameCard(game, false)));
     }
     if (next) {
-      list.append(sectionLabel('Següent partit'));
+      list.append(sectionLabel('PROPER PARTIT'));
       list.append(gameCard(next, true));
     }
     if (later.length) {
       list.append(sectionLabel('Pròxims partits'));
       later.forEach((game) => list.append(gameCard(game, false)));
     }
-    if (!playedBeforeNext.length && !next && !later.length) {
+    if (!before.length && !next && !later.length) {
       list.innerHTML = '<p class="calendar-loading">No hi ha més partits programats.</p>';
       return;
     }
@@ -303,6 +301,17 @@
     el.className = 'calendar-section-label';
     el.textContent = text;
     return el;
+  }
+
+  function resultOutcome(game) {
+    if(!game.played) return '';
+    const match=String(game.score||'').trim().match(/^(\d{2,3})\s*[-–]\s*(\d{2,3})$/);
+    const teams=String(game.matchup||'').split(' – ');
+    if(!match||teams.length!==2) return '';
+    const home=/joventut/i.test(teams[0]), away=/joventut/i.test(teams[1]);
+    const a=Number(match[1]), b=Number(match[2]);
+    if(home===away||a===b)return '';
+    return (home?a>b:b>a)?'win':'loss';
   }
 
   function gameCard(game, isNext) {
@@ -332,7 +341,9 @@
     side.className = 'calendar-game-side';
     if (game.played) {
       const score = document.createElement('strong');
-      score.className = 'calendar-score';
+      const outcome=resultOutcome(game);
+      score.className = 'calendar-score'+(outcome?' '+outcome:'');
+      if(outcome) score.setAttribute('aria-label', (outcome==='win'?'Victòria: ':'Derrota: ')+game.score);
       score.textContent = game.score || 'Final';
       side.append(score);
       if (game.statsUrl) {
@@ -682,10 +693,8 @@
   }
 
   async function loadStats() {
-    if (Array.isArray(statsState.rows)) {
-      renderStats();
-      return;
-    }
+    if (statsState.loading) return;
+    statsState.loading=true;
 
     const message = document.getElementById('stats-message');
     if (message) message.hidden = true;
@@ -723,15 +732,15 @@
       renderStats();
     } catch (error) {
       console.error('Season stats unavailable', error);
-      statsState.rows = [];
+      if(!Array.isArray(statsState.rows)) statsState.rows = [];
       const summary = document.getElementById('stats-summary');
       if (summary) summary.textContent = 'Estadístiques no disponibles';
       if (message) {
-        message.textContent = 'No s’han pogut carregar les estadístiques. Torna-ho a provar més tard.';
+        message.textContent = 'No s’han pogut actualitzar les estadístiques. Si hi ha dades anteriors, es mantenen visibles.';
         message.dataset.kind = 'error';
         message.hidden = false;
       }
-    }
+    } finally { statsState.loading=false; }
   }
   function bindUi() {
     const calendarOpen = document.getElementById('calendar-open');

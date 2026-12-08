@@ -18,7 +18,7 @@ function fn(name) {
 const ctx = { URL };
 vm.createContext(ctx);
 vm.runInContext(
-  ["safeUrl","normalizeText","mediaLinks","mediaActionLabel","groupingKey","mergeMultimedia"].map(fn).join("\n"),
+  ["safeUrl","normalizeText","mediaLinks","mediaActionLabel","groupingKey","isExplicitRumor","mergeMultimedia"].map(fn).join("\n"),
   ctx
 );
 
@@ -96,5 +96,5 @@ test("Legacy media links remain compatible", () => {
 
 test("Web cache bust follows code revision", ()=>{
   const html=fs.readFileSync("index.html","utf8");
-  assert.match(html,/app\.js\?v=16/);
+  assert.match(html,/app\\.js\\?v=18/);
 });

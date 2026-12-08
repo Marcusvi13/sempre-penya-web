@@ -1,0 +1,19 @@
+name: Verify web v70 parity
+on:
+  push:
+    branches: [main, dev/web-parity-v70-20261208]
+    paths: ['app.js','index.html','calendar-stats.js','parity-v70.css','tests/**','.github/workflows/verify-web-v70.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check app.js
+          node --check calendar-stats.js
+          node --test tests/test-web-v70-parity.cjs tests/test-admin-importance-save.cjs tests/test-social-media-links.cjs tests/test-review-pair.cjs tests/test-review-ui-flow.cjs

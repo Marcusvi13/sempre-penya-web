@@ -13,7 +13,8 @@ const state = {
   statisticsOnly: false,
   sourceKey: null,
   favorites: loadFavorites(),
-  loading: false
+  loading: false,
+  reviews: new Map()
 };
 
 const adminSession = {
@@ -59,7 +60,7 @@ function sourceInitials(item) {
   const parts = name.split(/\s+/).filter(Boolean);
   if (!parts.length) return 'SP';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
+  return parts.slice(0, 3).map((part) => part[0]).join('').toUpperCase();
 }
 
 function cardAccent(item) {
@@ -89,14 +90,12 @@ function formatDate(value) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('ca-ES', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('ca-ES', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     timeZone: 'Europe/Madrid'
-  }).format(date);
+  }).formatToParts(date).map(({type,value}) => [type,value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
 function normalizeText(value) {
@@ -419,14 +418,16 @@ function createNewsCard(item) {
   const topRight=document.createElement('div'); topRight.className='news-top-right';
   if(isExplicitRumor(item)){ const rumor=document.createElement('span'); rumor.className='rumor-pill'; rumor.textContent='RUMOR'; topRight.append(rumor); }
   const icon=document.createElement('span'); icon.className='type-icon'; icon.textContent=typeIcon(item.type); topRight.append(icon);
-  top.append(sourceBadge,topRight);
+  top.append(sourceBadge);
   const links=mediaLinks(item);
   const href=links.length ? links[0].url : null;
   const title=href ? document.createElement('a') : document.createElement('div');
   title.className='news-title'; title.textContent=item.title || 'Sense titular';
   if(href){ title.href=href; title.target='_blank'; title.rel='noopener noreferrer'; }
   const source=document.createElement('div'); source.className='news-source'; source.textContent=item.source || 'Font desconeguda';
-  body.append(top,title,source);
+  top.append(title,topRight);
+  body.append(top,source);
+  if (adminSession.token) bindTitleHold(title, item);
   if(item.context){ const context=document.createElement('p'); context.className='news-context'; context.textContent=item.context; body.append(context); }
   const bottom=document.createElement('div'); bottom.className='news-bottom';
   const meta=document.createElement('div'); meta.className='news-meta';
@@ -434,13 +435,65 @@ function createNewsCard(item) {
   const date=formatDate(item.published_at || item.detected_at);
   if(date){ const dateNode=document.createElement('span'); dateNode.className='news-date'; dateNode.textContent=date; meta.append(dateNode); }
   const actions=document.createElement('div'); actions.className='news-actions';
-  if(adminSession.token){ const edit=document.createElement('button'); edit.type='button'; edit.className='admin-edit-button'; edit.textContent='Edita'; edit.addEventListener('click',()=>openAdminModal(item.id)); actions.append(edit); }
+  if(adminSession.token){
+    const approved=state.reviews.get(item.id)?.verdict==='accepted';
+    const approve=document.createElement('button'); approve.type='button'; approve.className='review-action'; approve.textContent=approved?'👍✓':'👍'; approve.title='Valida la notícia'; approve.setAttribute('aria-label','Valida la notícia'); approve.setAttribute('aria-pressed',String(approved)); approve.addEventListener('click',()=>approveNews(item,approve));
+    const reject=document.createElement('button'); reject.type='button'; reject.className='review-action'; reject.textContent='👎'; reject.title='Descarta la notícia'; reject.setAttribute('aria-label','Descarta la notícia'); reject.addEventListener('click',()=>openRejectModal(item));
+    const edit=document.createElement('button'); edit.type='button'; edit.className='admin-edit-button'; edit.textContent='Edita'; edit.addEventListener('click',()=>openAdminModal(item.id));
+    actions.append(approve,reject,edit);
+  }
   const favorite=document.createElement('button'); favorite.type='button'; favorite.className='favorite-button' + (state.favorites.has(item.id)?' active':''); favorite.textContent=state.favorites.has(item.id)?'★':'☆';
   favorite.addEventListener('click',()=>{ if(state.favorites.has(item.id)) state.favorites.delete(item.id); else state.favorites.add(item.id); saveFavorites(); renderFeed(); });
   actions.append(favorite);
   bottom.append(meta,actions); body.append(bottom);
   if(links.length){ const mediaActions=document.createElement('div'); mediaActions.className='news-media-actions'; links.forEach((link)=>{ const action=document.createElement('a'); action.className='read-button'; action.href=link.url; action.target='_blank'; action.rel='noopener noreferrer'; action.textContent=mediaActionLabel(link); mediaActions.append(action); }); body.append(mediaActions); }
   card.append(rail,body); return card;
+}
+
+function bindTitleHold(title, item) {
+  let timer = null, held = false, startX = 0, startY = 0;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  title.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    cancel(); held = false; startX=e.clientX; startY=e.clientY;
+    timer=setTimeout(()=>{ held=true; openAdminModal(item.id); },700);
+  });
+  title.addEventListener('pointermove', e=>{ if(Math.abs(e.clientX-startX)>10 || Math.abs(e.clientY-startY)>10) cancel(); });
+  ['pointerup','pointercancel','pointerleave'].forEach(event=>title.addEventListener(event,cancel));
+  title.addEventListener('click',e=>{ if(held){e.preventDefault();e.stopPropagation();held=false;} });
+}
+
+async function loadAdminReviews() {
+  const token=adminSession.token;
+  if(!token) return;
+  try {
+    const response=await fetchWithTimeout(`${SUPABASE_URL}/rest/v1/news_reviews?select=news_id,verdict,reason,comment`,{headers:adminHeaders(token),cache:'no-store'});
+    if(!response.ok) throw new Error('HTTP '+response.status);
+    const rows=await response.json();
+    if(adminSession.token!==token || !Array.isArray(rows)) return;
+    state.reviews=new Map(rows.map(row=>[row.news_id,row]));
+    renderFeed();
+  } catch(error) { console.warn('No s’han pogut carregar les valoracions',error); }
+}
+
+async function approveNews(item,button) {
+  const token=adminSession.token;
+  if(!token || button.disabled) return;
+  button.disabled=true;
+  try {
+    const response=await fetchWithTimeout(`${SUPABASE_URL}/rest/v1/news_reviews?on_conflict=news_id,user_id&select=news_id,verdict`,{
+      method:'POST',headers:{...adminHeaders(token),Prefer:'resolution=merge-duplicates,return=representation'},
+      body:JSON.stringify({news_id:item.id,verdict:'accepted',reason:null,comment:null,updated_at:new Date().toISOString()})
+    });
+    if(!response.ok) throw new Error('HTTP '+response.status);
+    const rows=await response.json();
+    if(!Array.isArray(rows)||!rows.some(r=>r.news_id===item.id&&r.verdict==='accepted')) throw new Error('Valoració no confirmada');
+    if(adminSession.token!==token) return;
+    // The visible card is already published; approval never republishes a hidden record.
+    state.reviews.set(item.id,{news_id:item.id,verdict:'accepted'});
+    renderFeed();
+  } catch(error) { setMessage('No s’ha pogut confirmar la valoració: '+error.message,'error'); }
+  finally {button.disabled=false;}
 }
 
 function renderFeed() {
@@ -478,6 +531,25 @@ async function loadLatest() {
   } catch (_) {}
 }
 
+const PUBLIC_CACHE_KEY='semprePenyaPublicFeedV1';
+function retainedRows(rows,now=Date.now()) {
+  const cutoff=now-RETENTION_DAYS*86400000;
+  return rows.filter(item=>{
+    const published=Date.parse(item.published_at||'');
+    const detected=Date.parse(item.detected_at||'');
+    const time=Number.isFinite(published)?published:detected;
+    return state.favorites.has(item.id)||!Number.isFinite(time)||time>=cutoff;
+  });
+}
+function savePublicCache() {
+  try { localStorage.setItem(PUBLIC_CACHE_KEY,JSON.stringify({items:state.items,savedAt:Date.now()})); } catch(_) {}
+}
+function restorePublicCache() {
+  try {
+    const cached=JSON.parse(localStorage.getItem(PUBLIC_CACHE_KEY)||'null');
+    if(Array.isArray(cached?.items)) state.items=retainedRows(cached.items);
+  } catch(_) {}
+}
 async function loadFeed() {
   if (state.loading) return;
   state.loading = true;
@@ -505,12 +577,29 @@ async function loadFeed() {
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    state.items = mergeMultimedia(Array.isArray(data) ? data : []);
+    if(!Array.isArray(data)) throw new Error('Resposta del feed invàlida');
+    const byId=new Map(data.map(row=>[row.id,row]));
+    // Reconsult favorites individually in batches, regardless of age. Respect
+    // published=true even for old favorites; a successful refresh removes hidden items.
+    const missing=[...state.favorites].filter(id=>!byId.has(id));
+    for(let i=0;i<missing.length;i+=40){
+      const ids=missing.slice(i,i+40).filter(id=>/^[a-zA-Z0-9_-]+$/.test(id));
+      if(!ids.length) continue;
+      const favParams=new URLSearchParams({select:params.get('select'),published:'eq.true',id:'in.('+ids.join(',')+')'});
+      const favResponse=await fetchWithTimeout(`${SUPABASE_URL}/rest/v1/news?${favParams}`,{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'},cache:'no-store'});
+      if(!favResponse.ok) throw new Error('No s’han pogut actualitzar els preferits');
+      const favRows=await favResponse.json();
+      if(!Array.isArray(favRows)) throw new Error('Resposta de preferits invàlida');
+      favRows.forEach(row=>byId.set(row.id,row));
+    }
+    state.items = retainedRows(mergeMultimedia([...byId.values()]));
+    savePublicCache();
     setMessage('');
     $('updated-at').textContent = `Actualitzat ${new Intl.DateTimeFormat('ca-ES', { hour: '2-digit', minute: '2-digit' }).format(new Date())}`;
     renderSourceFilters();
   } catch (_) {
-    setMessage("No s'ha pogut carregar el feed ara mateix. Torna-ho a provar amb «Actualitza».", 'error');
+    if(!state.items.length) restorePublicCache();
+    setMessage(state.items.length ? "No s'ha pogut actualitzar. Mostro l'última còpia disponible." : "No s'ha pogut carregar el feed ara mateix. Torna-ho a provar amb «Actualitza».", 'error');
   } finally {
     state.loading = false;
     $('refresh').disabled = false;
@@ -532,6 +621,7 @@ function adminHeaders(token = '') {
 function clearAdminSession() {
   adminSession.token = '';
   adminSession.email = '';
+  state.reviews.clear();
   sessionStorage.removeItem('semprePenyaAdminToken');
   sessionStorage.removeItem('semprePenyaAdminEmail');
   renderFeed();
@@ -542,6 +632,7 @@ function persistAdminSession(token, email) {
   adminSession.email = email;
   sessionStorage.setItem('semprePenyaAdminToken', token);
   sessionStorage.setItem('semprePenyaAdminEmail', email);
+  void loadAdminReviews();
 }
 
 function setFormMessage(id, text) {
@@ -959,6 +1050,10 @@ async function saveRejectReason() {
       throw new Error(data.message || data.details || `No s’ha pogut retirar (HTTP ${newsResponse.status})`);
     }
 
+    // Remove immediately from both the UI and the offline cache.
+    state.items = state.items.filter(row => row.id !== item.id);
+    savePublicCache();
+    renderFeed();
     closeRejectModal();
     resetAdminPublishForm();
     setFormMessage('admin-publish-ok', 'Descartada del feed amb el motiu desat com a feedback editorial.');
@@ -1020,6 +1115,23 @@ document.querySelectorAll('input[name="admin-section"]').forEach((input) => {
 });
 
 $('refresh').addEventListener('click', loadFeed);
+// Mobile pull gesture. No intervention when a dialog is open, or while
+// scrolling a carousel; the ordinary Actualitza button always works.
+let pullStart=null;
+document.addEventListener('touchstart',event=>{
+  const t=event.touches[0];
+  pullStart=event.touches.length===1 && window.scrollY<=0 &&
+    !document.body.classList.contains('modal-open') &&
+    !document.body.classList.contains('feature-modal-open') &&
+    !event.target.closest('button,a,input,textarea,.news-media-actions') ? {x:t.clientX,y:t.clientY} : null;
+},{passive:true});
+document.addEventListener('touchend',event=>{
+  if(!pullStart)return;
+  const t=event.changedTouches[0], dx=t.clientX-pullStart.x,dy=t.clientY-pullStart.y;
+  pullStart=null;
+  if(dy>90&&Math.abs(dx)<dy/2&&window.scrollY<=0) void loadFeed();
+},{passive:true});
+document.addEventListener('touchcancel',()=>{pullStart=null;},{passive:true});
 $('admin-close').addEventListener('click', closeAdminModal);
 $('admin-login').addEventListener('click', adminLogin);
 $('admin-publish').addEventListener('click', adminPublishOrSave);
@@ -1080,6 +1192,12 @@ adminTrigger.addEventListener('pointerdown', () => {
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((eventName) => adminTrigger.addEventListener(eventName, cancelAdminPress));
 
 async function bootstrap() {
+  restorePublicCache();
+  renderFeed();
+  if(adminSession.token) {
+    const token=adminSession.token;
+    verifyAdmin(token).then(valid=>{if(adminSession.token!==token)return;if(valid)void loadAdminReviews();else clearAdminSession();}).catch(()=>{});
+  }
   await loadRemoteTaxonomy();
   loadLatest();
   loadFeed();
