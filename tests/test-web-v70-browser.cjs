@@ -59,9 +59,13 @@ const matches=[
     const current=measure();
     button.style.display='none';
     actions.style.gap=innerWidth<=620?'4px':'5px';
+    // Restore the old intrinsic width as well, for a genuine baseline.
+    if(innerWidth<=370) {actions.style.width='auto';actions.style.flex='0 0 auto';}
     const previous=measure();
     button.style.removeProperty('display');
     actions.style.removeProperty('gap');
+    actions.style.removeProperty('width');
+    actions.style.removeProperty('flex');
     return {previous,current};
   });
   console.log('HEADER_GEOMETRY '+width+' '+JSON.stringify(headerMetrics));

@@ -347,3 +347,13 @@ body.feature-modal-open { overflow: hidden; }
 #standings-dialog a { display:block; padding:12px; margin:8px 0; border:1px solid #d5e5de;
   border-radius:8px; color:#005441; font-weight:750; text-decoration:none; }
 #standings-dialog form { display:flex; justify-content:flex-end; margin-top:12px; }
+
+/* On narrow handsets the intrinsic long stats label used to overlap
+ * Actualitza even in v70. Bound the action column, never shrink refresh. */
+@media(max-width:370px) {
+  .app-header .header-actions { width:120px; flex:0 0 120px; min-width:0; }
+  .app-header .header-actions .feature-header-button {
+    width:100%; min-width:0; max-width:100%;
+    padding-inline:3px; white-space:normal; line-height:1.05;
+  }
+}
