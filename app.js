@@ -127,11 +127,21 @@ function normalizeRemoteTaxonomy(config) {
   };
 }
 
-function handleSectionToggle(section) {
-  state.statisticsOnly = false;
-  if (state.activeSections.has(section)) state.activeSections.delete(section);
-  else state.activeSections.add(section);
+// Only user filter changes reset the viewport. Ordinary refreshes, reviews
+// and starring a news item must not move the reader to the top.
+function renderFilteredFeed() {
   renderFeed();
+  window.scrollTo({top: 0, left: 0, behavior: 'instant'});
+}
+
+function handleSectionToggle(section) {
+  const selected = state.activeSections.has(section);
+  state.activeSections.clear();
+  if (!selected) state.activeSections.add(section);
+  state.statisticsOnly = false;
+  state.favoritesOnly = false;
+  state.sourceKey = null;
+  renderFilteredFeed();
   const menu = $('source-search-menu');
   const toggle = $('source-search-toggle');
   if (menu && toggle) { menu.hidden = true; toggle.setAttribute('aria-expanded', 'false'); }
@@ -253,7 +263,7 @@ function renderSourceFilters() {
   reset.type = 'button';
   reset.className = 'source-menu-reset' + (state.sourceKey ? '' : ' selected');
   reset.textContent = 'Totes les fonts';
-  reset.addEventListener('click', () => { state.sourceKey = null; renderSourceFilters(); renderFeed(); menu.hidden = true; toggle.setAttribute('aria-expanded','false'); });
+  reset.addEventListener('click', () => { state.sourceKey = null; renderFilteredFeed(); menu.hidden = true; toggle.setAttribute('aria-expanded','false'); });
   nodes.push(reset);
   const top = options.slice(0,10);
   const rest = options.slice(10).sort((a,b) => a.name.localeCompare(b.name,'ca'));
@@ -263,7 +273,7 @@ function renderSourceFilters() {
     const name=document.createElement('span'); name.className='source-menu-name'; name.textContent=entry.name;
     const count=document.createElement('span'); count.className='source-menu-count'; count.textContent=entry.count;
     button.append(name,count);
-    button.addEventListener('click', () => { state.sourceKey = state.sourceKey===entry.key ? null : entry.key; renderSourceFilters(); renderFeed(); menu.hidden=true; toggle.setAttribute('aria-expanded','false'); });
+    button.addEventListener('click', () => { state.sourceKey = state.sourceKey===entry.key ? null : entry.key; renderFilteredFeed(); menu.hidden=true; toggle.setAttribute('aria-expanded','false'); });
     nodes.push(button);
   };
   top.forEach(add);
@@ -1084,13 +1094,15 @@ $('statistics-filter')?.addEventListener('click', () => {
     state.favoritesOnly = false;
     state.sourceKey = null;
   }
-  renderFeed();
+  renderFilteredFeed();
 });
 
 $('favorites-filter')?.addEventListener('click', () => {
-  state.statisticsOnly = false;
   state.favoritesOnly = !state.favoritesOnly;
-  renderFeed();
+  state.statisticsOnly = false;
+  state.activeSections.clear();
+  state.sourceKey = null;
+  renderFilteredFeed();
 });
 
 $('source-search-toggle')?.addEventListener('click', (event) => {

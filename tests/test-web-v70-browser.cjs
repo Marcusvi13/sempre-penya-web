@@ -10,6 +10,7 @@ const news=[
  {...base,id:'multi',title:'Entrevista de la setmana',section:'Media',context:'Amb vídeo i àudio.',url:'https://example.test/video',media_links:[{kind:'video',url:'https://example.test/video'},{kind:'audio',url:'https://example.test/audio'},{kind:'x',url:'https://x.com/penya/status/123'},{kind:'instagram',url:'https://instagram.com/p/example/'}]}
 ];
 const today=new Date().toISOString().slice(0,10),past=new Date(Date.now()-86400000).toISOString().slice(0,10);
+const players=Array.from({length:24},(_,i)=>({game_key:'a',game_date:past,competition:'ACB',player_key:'p'+i,player_name:'Jugador '+String(i+1).padStart(2,'0'),minutes_seconds:600,points:24-i,valuation:24-i}));
 const matches=[
  {game_key:'a',game_date:past,date_text:past,matchup:'Joventut – Burgos',competition:'Liga Endesa',score:'92–80',played:true,stats_url:'https://example.test/box',sort_order:1,visible:true},
  {game_key:'b',game_date:today,date_text:today,matchup:'Burgos – Joventut',competition:'Liga Endesa',score:'86–78',played:true,sort_order:2,visible:true},
@@ -27,6 +28,7 @@ const matches=[
     let body=[];
     if(url.pathname.endsWith('/news'))body=news;
     if(url.pathname.endsWith('/calendar_results'))body=matches;
+    if(url.pathname.endsWith('/season_player_game_stats'))body=players;
     return route.fulfill({status:200,contentType:'application/json',headers,body:JSON.stringify(body)});
   });
   await page.goto('http://127.0.0.1:8765/');
@@ -46,6 +48,27 @@ const matches=[
   assert.equal(await page.locator('.news-card').filter({hasText:'Entrevista de la setmana'}).locator('.read-button').count(),4);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal page overflow');
   await page.screenshot({path:`/tmp/penya-v70-feed-${width}.png`,fullPage:true});
+  // A new category replaces the previous one; clicking it again clears it.
+  await page.locator('[data-section="Partits"]').click();
+  assert.equal(await page.locator('.news-card').count(),4);
+  await page.locator('[data-section="Media"]').click();
+  assert.equal(await page.locator('.news-card').count(),1);
+  assert.equal(await page.locator('[data-section].selected').count(),1);
+  await page.locator('#statistics-filter').click();
+  assert.equal(await page.locator('.news-card').count(),0);
+  assert.equal(await page.locator('[data-section].selected').count(),0);
+  await page.locator('#favorites-filter').click();
+  assert.equal(await page.locator('#statistics-filter.selected').count(),0);
+  assert.equal(await page.locator('#favorites-filter.selected').count(),1);
+  await page.locator('[data-section="Partits"]').click();
+  assert.equal(await page.locator('#favorites-filter.selected').count(),0);
+  assert.equal(await page.locator('.news-card').count(),4);
+  // Programmatic click exercises the handler while the reading position is low,
+  // instead of Playwright automatically scrolling the button into view.
+  await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
+  await page.evaluate(()=>document.querySelector('[data-section="Partits"]').click());
+  assert.equal(await page.locator('.news-card').count(),5);
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
   await page.locator('#calendar-open').click();
   await page.locator('.calendar-score.win').waitFor();
   assert.equal(await page.locator('.calendar-score.loss').count(),1);
@@ -56,6 +79,15 @@ const matches=[
   await page.locator('#calendar-close').click();
   await page.locator('#stats-open').click();
   await page.locator('#stats-title').waitFor();
+  await page.waitForFunction(()=>document.querySelectorAll('#stats-body tr').length===24);
+  const bottom=await page.locator('.stats-modal-card').evaluate(el=>{
+    el.scrollTop=el.scrollHeight;
+    const last=el.querySelector('#stats-body tr:last-child');
+    return {padding:parseFloat(getComputedStyle(el).paddingBottom),
+      gap:el.getBoundingClientRect().bottom-last.getBoundingClientRect().bottom};
+  });
+  assert.ok(bottom.padding>=44,'Missing final stats padding');
+  assert.ok(bottom.gap>=43,'Last player cannot scroll fully into view');
   await page.screenshot({path:`/tmp/penya-v70-stats-${width}.png`});
   await page.locator('#stats-close').click();
   await page.close();

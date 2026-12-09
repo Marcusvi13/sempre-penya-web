@@ -1,8 +1,8 @@
 name: Verify web v70 parity
 on:
   push:
-    branches: [main, dev/web-parity-v70-20261208]
-    paths: ['app.js','index.html','calendar-stats.js','parity-v70.css','tests/**','.github/workflows/verify-web-v70.yml']
+    branches: [main, dev/web-parity-v70-20261208, dev/web-parity-v71-20261209]
+    paths: ['app.js','index.html','calendar-stats.js','parity-v70.css','calendar-stats.css','tests/**','.github/workflows/verify-web-v70.yml']
 permissions:
   contents: read
 jobs:
