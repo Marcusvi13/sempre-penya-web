@@ -47,6 +47,29 @@ const matches=[
   }
   assert.equal(await page.locator('.news-card').filter({hasText:'Entrevista de la setmana'}).locator('.read-button').count(),4);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal page overflow');
+  // Measure the exact v70 header geometry by temporarily restoring the
+  // previous two-button layout and original responsive gap.
+  const headerMetrics=await page.evaluate(()=>{
+    const header=document.querySelector('.header-inner');
+    const actions=header.querySelector('.header-actions');
+    const button=document.querySelector('#standings-open');
+    const refresh=document.querySelector('#refresh');
+    const rect=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};};
+    const measure=()=>({header:rect(header),actions:rect(actions),refresh:rect(refresh),brand:rect(header.querySelector('.brand-copy')),standings:rect(button)});
+    const current=measure();
+    button.style.display='none';
+    actions.style.gap=innerWidth<=620?'4px':'5px';
+    const previous=measure();
+    button.style.removeProperty('display');
+    actions.style.removeProperty('gap');
+    return {previous,current};
+  });
+  console.log('HEADER_GEOMETRY '+width+' '+JSON.stringify(headerMetrics));
+  assert.ok(headerMetrics.current.header.h<=headerMetrics.previous.header.h+1,'Header became taller');
+  assert.ok(Math.abs(headerMetrics.current.refresh.w-headerMetrics.previous.refresh.w)<1,'Refresh width changed');
+  assert.ok(Math.abs(headerMetrics.current.refresh.h-headerMetrics.previous.refresh.h)<1,'Refresh height changed');
+  assert.ok(headerMetrics.current.standings.right<=headerMetrics.current.header.right+1,'Standings outside header');
+  assert.ok(headerMetrics.current.refresh.right<=headerMetrics.current.actions.x+1,'Refresh overlaps actions');
   const refreshBefore=await page.locator('#refresh').boundingBox();
   assert.ok(refreshBefore.width>=106,'Refresh width reduced');
   await page.locator('#standings-open').click();
