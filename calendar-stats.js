@@ -743,6 +743,13 @@
     } finally { statsState.loading=false; }
   }
   function bindUi() {
+    const standings = document.getElementById('standings-dialog');
+    document.getElementById('standings-open')?.addEventListener('click', () => {
+      if (standings && !standings.open) standings.showModal();
+    });
+    standings?.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => standings.close());
+    });
     const calendarOpen = document.getElementById('calendar-open');
     const statsOpen = document.getElementById('stats-open');
     const calendarClose = document.getElementById('calendar-close');

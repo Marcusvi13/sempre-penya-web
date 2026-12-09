@@ -332,3 +332,18 @@ body.feature-modal-open { overflow: hidden; }
 .stats-modal-card {
   padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)) !important;
 }
+
+/* Header classification shortcut; preserve the refresh button dimensions. */
+.app-header .header-actions { gap:3px; }
+@media(max-width:620px) {
+  .app-header .header-actions { gap:1px; }
+}
+#standings-dialog {
+  width:min(340px,calc(100% - 32px)); padding:20px; border:1px solid #e5e7eb;
+  border-radius:14px; color:#111827; background:white;
+}
+#standings-dialog::backdrop { background:rgba(17,24,39,.55); }
+#standings-dialog h2 { margin:0 0 15px; font-size:1.15rem; }
+#standings-dialog a { display:block; padding:12px; margin:8px 0; border:1px solid #d5e5de;
+  border-radius:8px; color:#005441; font-weight:750; text-decoration:none; }
+#standings-dialog form { display:flex; justify-content:flex-end; margin-top:12px; }

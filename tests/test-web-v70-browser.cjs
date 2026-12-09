@@ -47,6 +47,16 @@ const matches=[
   }
   assert.equal(await page.locator('.news-card').filter({hasText:'Entrevista de la setmana'}).locator('.read-button').count(),4);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal page overflow');
+  const refreshBefore=await page.locator('#refresh').boundingBox();
+  assert.ok(refreshBefore.width>=106,'Refresh width reduced');
+  await page.locator('#standings-open').click();
+  assert.ok(await page.locator('#standings-dialog').isVisible());
+  assert.equal(await page.locator('#standings-dialog a').count(),2);
+  assert.equal(await page.locator('#standings-dialog a').first().getAttribute('href'),'https://acb.com/es/liga/clasificacion');
+  assert.equal(await page.locator('#standings-dialog a').last().getAttribute('href'),'https://www.championsleague.basketball/en/standings');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.locator('#standings-dialog').isVisible()));
+  assert.deepEqual(await page.locator('#refresh').boundingBox(),refreshBefore);
   await page.screenshot({path:`/tmp/penya-v70-feed-${width}.png`,fullPage:true});
   // A new category replaces the previous one; clicking it again clears it.
   await page.locator('[data-section="Partits"]').click();
