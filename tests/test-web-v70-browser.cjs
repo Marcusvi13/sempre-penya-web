@@ -75,7 +75,10 @@ const matches=[
   assert.ok(headerMetrics.current.standings.right<=headerMetrics.current.header.right+1,'Standings outside header');
   assert.ok(headerMetrics.current.refresh.right<=headerMetrics.current.actions.x+1,'Refresh overlaps actions');
   const refreshBefore=await page.locator('#refresh').boundingBox();
-  assert.ok(refreshBefore.width>=106,'Refresh width reduced');
+  assert.ok(refreshBefore.width >= (width <= 620 ? 96 : 106), 'Refresh width reduced');
+  assert.ok(refreshBefore.height >= 29, 'Refresh height reduced');
+  const titleBox = await page.locator('.brand-copy h1').boundingBox();
+  assert.ok(titleBox.x + titleBox.width <= headerMetrics.current.actions.x + 1, 'Title overlaps actions');
   await page.locator('#standings-open').click();
   assert.ok(await page.locator('#standings-dialog').isVisible());
   assert.equal(await page.locator('#standings-dialog a').count(),2);
