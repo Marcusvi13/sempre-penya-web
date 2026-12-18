@@ -184,17 +184,27 @@
     }
   }
 
-  function openModal(id) {
+  const screens = ['calendar-modal', 'stats-modal'];
+  function openModal(id, fromHistory = false) {
     const modal = document.getElementById(id);
     if (!modal) return;
+    if (!fromHistory && history.state?.penyaScreen !== id) {
+      history.pushState({ ...history.state, penyaScreen: id }, '');
+    }
     modal.hidden = false;
+    modal.querySelector('.feature-back')?.focus({preventScroll:true});
     document.body.classList.add('feature-modal-open');
   }
 
-  function closeModal(id) {
+  function closeModal(id, fromHistory = false) {
+    if (!fromHistory && history.state?.penyaScreen === id) {
+      history.back();
+      return;
+    }
     const modal = document.getElementById(id);
     if (!modal) return;
     modal.hidden = true;
+    document.getElementById(id.replace('-modal','-open'))?.focus({preventScroll:true});
     if (![...document.querySelectorAll('.feature-modal-backdrop')].some((el) => !el.hidden)) {
       document.body.classList.remove('feature-modal-open');
     }
@@ -811,6 +821,20 @@
   function start() {
     injectUi();
     bindUi();
+    function syncScreen() {
+      const current = history.state?.penyaScreen;
+      for (const id of screens) {
+        const modal = document.getElementById(id);
+        if (modal && !modal.hidden && id !== current) closeModal(id, true);
+      }
+      if (screens.includes(current) && document.getElementById(current)?.hidden) {
+        openModal(current, true);
+        if (current === 'calendar-modal') loadCalendar();
+        else loadStats();
+      }
+    }
+    window.addEventListener('popstate', syncScreen);
+    syncScreen();
     renderStats();
   }
 
