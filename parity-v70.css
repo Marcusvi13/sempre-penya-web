@@ -76,3 +76,21 @@
 @media (min-resolution: 1dppx) {
   .news-card:focus-within .news-title { text-decoration:underline; }
 }
+
+/* Shared news, calendar and season header dimensions. */
+.header-inner,.parity-feature-header { min-height:102px; padding-block:5px; gap:4px; }
+.header-actions { gap:3px; }
+.brand-row,.feature-brand { gap:9px;min-width:0; }
+.crest-wrap,.feature-brand img { width:54px;height:54px;flex:0 0 54px; }
+.brand-copy,.feature-brand>div { min-width:0;display:flex;flex-direction:column;align-items:flex-start; }
+.brand-copy h1,.parity-feature-header h2 {
+  margin:0;line-height:25px;font-size:24px;letter-spacing:-.6px;font-weight:900;
+}
+.header-refresh-button,.feature-back { margin:0;min-width:106px;min-height:29px;font-size:12px;padding:0 6px; }
+@media(max-width:620px){
+  .header-inner { width:calc(100% - 24px); }
+  .brand-copy h1,.parity-feature-header h2 { font-size:clamp(16px,calc(10vw - 15px),24px); }
+  .header-actions .feature-header-button { padding-inline:4px; }
+  .header-refresh-button,.feature-back { min-width:96px; }
+  .parity-feature-header .standings-actions a { padding-inline:4px; }
+}
