@@ -94,3 +94,13 @@
   .header-refresh-button,.feature-back { min-width:96px; }
   .parity-feature-header .standings-actions a { padding-inline:4px; }
 }
+
+.crest-wrap img { width:54px;height:54px;object-fit:contain; }
+.brand-copy h1,.parity-feature-header h2 { white-space:nowrap; }
+@media(max-width:620px){
+  .app-header .header-actions { width:120px; flex:0 0 120px; min-width:0; }
+  .app-header .header-actions .feature-header-button {
+    width:100%; min-width:0; padding-inline:3px; white-space:normal; line-height:1.05;
+  }
+  .brand-copy h1,.parity-feature-header h2 { font-size:clamp(14px,min(calc((100vw - 215px) / 8),calc((100vw - 88px) / 14)),24px); }
+}
