@@ -10,10 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: |
+      - env:
+          WEB_BASE_SHA: ${{ github.event.before }}
+        run: |
           node --check app.js
           node --check calendar-stats.js
           node --test tests/test-web-v70-parity.cjs tests/test-admin-importance-save.cjs tests/test-social-media-links.cjs tests/test-review-pair.cjs tests/test-review-ui-flow.cjs
