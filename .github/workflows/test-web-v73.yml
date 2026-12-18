@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: efc03a9a84803e48408eedc995ecb96dae570798
+          ref: ef008841bae5cc7a5639487088b8bbaf199fe5ff
       - run: pip install -q playwright
       - run: |
           python -u - <<'PY'
@@ -35,7 +35,9 @@ jobs:
             return p.eval_on_selector(sel,"e=>[e.offsetHeight,e.scrollWidth-e.clientWidth,...[...e.querySelectorAll('h1,h2,img,button,a')].map(a=>[a.tagName,a.offsetWidth,a.offsetHeight,Math.round(a.getBoundingClientRect().right),a.scrollWidth-a.clientWidth])]")
            for width in [320,360,390,412,1200]:
             p.set_viewport_size(dict(width=width,height=760))
+            p.wait_for_timeout(120)
             print(width,layout('.header-inner'))
+            assert p.evaluate("document.querySelector('h1').getBoundingClientRect().right <= document.querySelector('.header-actions').getBoundingClientRect().left")
             for n in ['calendar','stats']:
              p.click('#'+n+'-open',timeout=2000)
              print(n,layout('#'+n+'-modal .parity-feature-header'))
@@ -44,14 +46,14 @@ jobs:
            p.click('#stats-open')
            p.click('#stats-close')
            p.wait_for_selector('#stats-modal',state='hidden',timeout=1500)
-           p.evaluate('window.scrollTo(0,600)')
+           p.evaluate('window.scrollTo({top:600,behavior:'instant'})')
            print('before',p.evaluate('scrollY'))
            assert p.evaluate('scrollY')>0
            p.evaluate("document.getElementById('refresh').click()")
            p.wait_for_timeout(300)
            print('after',p.evaluate('scrollY'))
            assert p.evaluate('scrollY')==0
-           p.evaluate("window.scrollTo(0,600); window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pageshow'))")
+           p.evaluate("window.scrollTo({top:600,behavior:'instant'}); window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pageshow'))")
            assert p.evaluate('scrollY')>0
            p.evaluate("window.dispatchEvent(new Event('pagehide')); Date.now=()=>new Date().getTime()+301000;window.dispatchEvent(new Event('pageshow'))")
            p.wait_for_timeout(450)
