@@ -46,7 +46,7 @@ jobs:
            p.click('#stats-open')
            p.click('#stats-close')
            p.wait_for_selector('#stats-modal',state='hidden',timeout=1500)
-           p.evaluate('window.scrollTo({top:600,behavior:'instant'})')
+           p.evaluate("window.scrollTo({top:600,behavior:'instant'})")
            print('before',p.evaluate('scrollY'))
            assert p.evaluate('scrollY')>0
            p.evaluate("document.getElementById('refresh').click()")
