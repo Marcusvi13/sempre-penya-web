@@ -1,0 +1,60 @@
+name: Web v73 smoke
+on: [push]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: efc03a9a84803e48408eedc995ecb96dae570798
+      - run: pip install -q playwright
+      - run: |
+          python -u - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import json,datetime
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+           p=b.new_page()
+           p.on('pageerror',lambda e: print('ERR',e))
+           now=datetime.datetime.now(datetime.timezone.utc).isoformat()
+           def route(r):
+            u=r.request.url
+            if u.startswith('https://local.test/'):
+             f=Path('.')/(u.split('/')[-1].split('?')[0] or 'index.html')
+             if f.is_file():return r.fulfill(path=f)
+            data=[dict(id=str(n),title="Notícia "+str(n),source='Penya',url="https://penya.com/"+str(n),section='Partits',type='noticia',published_at=now,detected_at=now,published=True) for n in range(35)] if '/news?' in u else []
+            r.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*'})
+           p.route('**/*',route)
+           p.goto('https://local.test/')
+           p.wait_for_timeout(400)
+           def layout(sel):
+            return p.eval_on_selector(sel,"e=>[e.offsetHeight,e.scrollWidth-e.clientWidth,...[...e.querySelectorAll('h1,h2,img,button,a')].map(a=>[a.tagName,a.offsetWidth,a.offsetHeight,Math.round(a.getBoundingClientRect().right),a.scrollWidth-a.clientWidth])]")
+           for width in [320,360,390,412,1200]:
+            p.set_viewport_size(dict(width=width,height=760))
+            print(width,layout('.header-inner'))
+            for n in ['calendar','stats']:
+             p.click('#'+n+'-open',timeout=2000)
+             print(n,layout('#'+n+'-modal .parity-feature-header'))
+             p.go_back()
+             p.wait_for_selector('#'+n+'-modal',state='hidden',timeout=1500)
+           p.click('#stats-open')
+           p.click('#stats-close')
+           p.wait_for_selector('#stats-modal',state='hidden',timeout=1500)
+           p.evaluate('window.scrollTo(0,600)')
+           print('before',p.evaluate('scrollY'))
+           assert p.evaluate('scrollY')>0
+           p.evaluate("document.getElementById('refresh').click()")
+           p.wait_for_timeout(300)
+           print('after',p.evaluate('scrollY'))
+           assert p.evaluate('scrollY')==0
+           p.evaluate("window.scrollTo(0,600); window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pageshow'))")
+           assert p.evaluate('scrollY')>0
+           p.evaluate("window.dispatchEvent(new Event('pagehide')); Date.now=()=>new Date().getTime()+301000;window.dispatchEvent(new Event('pageshow'))")
+           p.wait_for_timeout(450)
+           assert p.evaluate('scrollY')==0
+           print('PASS')
+          PY
