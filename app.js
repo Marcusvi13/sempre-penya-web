@@ -127,7 +127,7 @@ function normalizeRemoteTaxonomy(config) {
   };
 }
 
-// Only user filter changes reset the viewport. Ordinary refreshes, reviews
+// Explicit refreshes and filter changes reset the viewport. Admin reviews
 // and starring a news item must not move the reader to the top.
 function renderFilteredFeed() {
   renderFeed();
@@ -560,7 +560,28 @@ function restorePublicCache() {
     if(Array.isArray(cached?.items)) state.items=retainedRows(cached.items);
   } catch(_) {}
 }
-async function loadFeed() {
+function newsVisible() {
+  return !document.hidden && !document.querySelector(
+    '.feature-modal-backdrop:not([hidden]), .modal-backdrop:not([hidden]), dialog[open]'
+  );
+}
+
+let hiddenSince = null;
+function resumeNews() {
+  if (document.hidden || hiddenSince === null) return;
+  const elapsed = Date.now() - hiddenSince;
+  hiddenSince = null;
+  if (elapsed >= 5 * 60 * 1000 && newsVisible()) void loadFeed(true);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenSince = Date.now();
+  else resumeNews();
+});
+window.addEventListener('pagehide', () => { hiddenSince ??= Date.now(); });
+window.addEventListener('pageshow', resumeNews);
+
+async function loadFeed(resetPosition = false) {
+  let loaded = false;
   if (state.loading) return;
   state.loading = true;
   updateHeaderCount();
@@ -607,6 +628,7 @@ async function loadFeed() {
     setMessage('');
     $('updated-at').textContent = `Actualitzat ${new Intl.DateTimeFormat('ca-ES', { hour: '2-digit', minute: '2-digit' }).format(new Date())}`;
     renderSourceFilters();
+    loaded = true;
   } catch (_) {
     if(!state.items.length) restorePublicCache();
     setMessage(state.items.length ? "No s'ha pogut actualitzar. Mostro l'última còpia disponible." : "No s'ha pogut carregar el feed ara mateix. Torna-ho a provar amb «Actualitza».", 'error');
@@ -614,7 +636,8 @@ async function loadFeed() {
     state.loading = false;
     $('refresh').disabled = false;
     updateHeaderCount();
-    renderFeed();
+    if (loaded && resetPosition === true && newsVisible()) renderFilteredFeed();
+    else renderFeed();
   }
 }
 
@@ -1126,7 +1149,7 @@ document.querySelectorAll('input[name="admin-section"]').forEach((input) => {
   input.addEventListener('change', () => renderAdminSubcategories(''));
 });
 
-$('refresh').addEventListener('click', loadFeed);
+$('refresh').addEventListener('click', () => loadFeed(true));
 // Mobile pull gesture. No intervention when a dialog is open, or while
 // scrolling a carousel; the ordinary Actualitza button always works.
 let pullStart=null;
@@ -1141,7 +1164,7 @@ document.addEventListener('touchend',event=>{
   if(!pullStart)return;
   const t=event.changedTouches[0], dx=t.clientX-pullStart.x,dy=t.clientY-pullStart.y;
   pullStart=null;
-  if(dy>90&&Math.abs(dx)<dy/2&&window.scrollY<=0) void loadFeed();
+  if(dy>90&&Math.abs(dx)<dy/2&&window.scrollY<=0 && newsVisible()) void loadFeed(true);
 },{passive:true});
 document.addEventListener('touchcancel',()=>{pullStart=null;},{passive:true});
 $('admin-close').addEventListener('click', closeAdminModal);
