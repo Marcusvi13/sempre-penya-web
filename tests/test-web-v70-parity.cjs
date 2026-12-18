@@ -34,5 +34,6 @@ test('parity links and adaptive CSS',()=>{
  assert.match(css,/height:auto;max-height:210px/);
  assert.match(css,/-webkit-line-clamp:5/);
  assert.match(html,/href="\/privacitat\/"/);
- assert.match(html,/parity-v70\.css\?v=1/);
+ require('./check-web-revision.cjs')(html, 'parity-v70.css');
+ require('./check-web-revision.cjs')(html, 'calendar-stats.js');
 });
