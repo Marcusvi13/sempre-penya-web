@@ -58,14 +58,10 @@ const matches=[
     const measure=()=>({header:rect(header),actions:rect(actions),refresh:rect(refresh),brand:rect(header.querySelector('.brand-copy')),standings:rect(button)});
     const current=measure();
     button.style.display='none';
-    actions.style.gap=innerWidth<=620?'4px':'5px';
-    // Restore the old intrinsic width as well, for a genuine baseline.
-    if(innerWidth<=370) {actions.style.width='auto';actions.style.flex='0 0 auto';}
+    // Isolate the standings button. Changing the column width as well
+    // would force the old narrow-screen refresh label onto two lines.
     const previous=measure();
     button.style.removeProperty('display');
-    actions.style.removeProperty('gap');
-    actions.style.removeProperty('width');
-    actions.style.removeProperty('flex');
     return {previous,current};
   });
   console.log('HEADER_GEOMETRY '+width+' '+JSON.stringify(headerMetrics));
