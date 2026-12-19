@@ -33,6 +33,9 @@ const matches=[
   });
   await page.goto('http://127.0.0.1:8765/');
   await page.locator('.news-card').first().waitFor();
+  for (const selector of ['.toolbar-download-button', '#download-side']) {
+    assert.equal(await page.locator(selector).getAttribute('href'), 'https://play.google.com/store/apps/details?id=cat.penyafeed.app');
+  }
   await page.waitForFunction(()=>document.querySelectorAll('.news-card').length===5);
   const sizes=await page.locator('.news-card').evaluateAll(cards=>Object.fromEntries(cards.map(c=>[c.querySelector('.news-title').textContent,{
     h:c.getBoundingClientRect().height,
