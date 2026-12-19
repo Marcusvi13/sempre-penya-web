@@ -1,0 +1,20 @@
+name: Check live Play links
+on: [push]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python - <<'PY'
+          import urllib.request,time
+          for i in range(8):
+              html=urllib.request.urlopen('https://semprepenya.cat/?check=play'+str(i),timeout=15).read().decode()
+              if html.count('href="https://play.google.com/store/apps/details?id=cat.penyafeed.app"') == 2 and 'app.js?v=21' in html and 'app-download?' not in html:
+                  js=urllib.request.urlopen('https://semprepenya.cat/app.js?v=21',timeout=15).read().decode()
+                  assert 'loadLatest(' not in js and 'latest.json' not in js and 'function loadFeed(' in js
+                  print('Two direct links verified, legacy redirect removed')
+                  break
+              time.sleep(8)
+          else: raise AssertionError('Check live homepage')
+          PY
