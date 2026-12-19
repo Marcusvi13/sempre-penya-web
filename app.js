@@ -1,7 +1,5 @@
 const SUPABASE_URL = 'https://busuaaaamcojjtavhrne.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_OTXxn8gyKvPzbhTPudOj9g_Ab79QJl8';
-const META_URL = `${SUPABASE_URL}/storage/v1/object/public/app-downloads/latest.json`;
-const APK_URL = `${SUPABASE_URL}/functions/v1/app-download?source=web`;
 const RETENTION_DAYS = 90;
 let FEED_TAXONOMY = window.SEMPRE_PENYA_FEED_TAXONOMY;
 if (!FEED_TAXONOMY) throw new Error('No s’ha carregat la taxonomia canònica del feed');
@@ -520,25 +518,6 @@ function renderFeed() {
   $('favorites-filter')?.classList.toggle('selected', state.favoritesOnly);
   $('statistics-filter')?.classList.toggle('selected', state.statisticsOnly);
   renderSourceFilters();
-}
-
-async function loadLatest() {
-  try {
-    const response = await fetch(`${META_URL}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!response.ok) return;
-    const latest = await response.json();
-    if (latest.displayVersion && $('version')) $('version').textContent = latest.displayVersion.replace(' - ', ' · ');
-    const rawUrl = safeUrl(latest.apkUrl) || APK_URL;
-    let url = rawUrl;
-    try {
-      const tracked = new URL(rawUrl);
-      tracked.searchParams.set('source', 'web');
-      url = tracked.toString();
-    } catch (_) {}
-    if ($('download')) $('download').href = url;
-    if ($('download-side')) $('download-side').href = url;
-    document.querySelectorAll('.toolbar-download-button').forEach(link => { link.href = url; });
-  } catch (_) {}
 }
 
 const PUBLIC_CACHE_KEY='semprePenyaPublicFeedV1';
@@ -1234,7 +1213,6 @@ async function bootstrap() {
     verifyAdmin(token).then(valid=>{if(adminSession.token!==token)return;if(valid)void loadAdminReviews();else clearAdminSession();}).catch(()=>{});
   }
   await loadRemoteTaxonomy();
-  loadLatest();
   loadFeed();
 }
 bootstrap();
