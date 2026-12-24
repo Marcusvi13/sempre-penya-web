@@ -71,19 +71,6 @@ function cardAccent(item) {
   }
 }
 
-function typeIcon(type) {
-  switch ((type || '').toLowerCase()) {
-    case 'resultat': return '🏀';
-    case 'video': return '▶';
-    case 'podcast': return '🎙';
-    case 'audio': return '🎙';
-    case 'tweet': return '𝕏';
-    case 'lesio': return '✚';
-    case 'foto': return '▣';
-    default: return '↗';
-  }
-}
-
 function formatDate(value) {
   if (!value) return '';
   const date = new Date(value);
@@ -425,7 +412,6 @@ function createNewsCard(item) {
   const sourceBadge=document.createElement('span'); sourceBadge.className='source-badge'; sourceBadge.textContent=sourceInitials(item); sourceBadge.title=item.source || 'Font';
   const topRight=document.createElement('div'); topRight.className='news-top-right';
   if(isExplicitRumor(item)){ const rumor=document.createElement('span'); rumor.className='rumor-pill'; rumor.textContent='RUMOR'; topRight.append(rumor); }
-  const icon=document.createElement('span'); icon.className='type-icon'; icon.textContent=typeIcon(item.type); topRight.append(icon);
   top.append(sourceBadge);
   const links=mediaLinks(item);
   const href=links.length ? links[0].url : null;
@@ -433,7 +419,8 @@ function createNewsCard(item) {
   title.className='news-title'; title.textContent=item.title || 'Sense titular';
   if(href){ title.href=href; title.target='_blank'; title.rel='noopener noreferrer'; }
   const source=document.createElement('div'); source.className='news-source'; source.textContent=item.source || 'Font desconeguda';
-  top.append(title,topRight);
+  top.append(title);
+  if(topRight.childElementCount) top.append(topRight);
   body.append(top,source);
   if (adminSession.token) bindTitleHold(title, item);
   if(item.context){ const context=document.createElement('p'); context.className='news-context'; context.textContent=item.context; body.append(context); }
@@ -469,7 +456,6 @@ function createNewsCard(item) {
     title.prepend(heading);
     body.querySelector('.read-button').textContent='Llegeix el resum';
     tag.textContent='Resum diari';
-    icon.remove();
   }
   card.append(rail,body); return card;
 }
