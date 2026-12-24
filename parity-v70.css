@@ -104,3 +104,11 @@
   }
   .brand-copy h1,.parity-feature-header h2 { font-size:clamp(14px,min(calc((100vw - 215px) / 8),calc((100vw - 88px) / 14)),24px); }
 }
+
+.news-card.daily-digest {background:#edfaf2;grid-template-columns:0 minmax(0,1fr)}
+.daily-digest .news-rail {visibility:hidden}
+.daily-digest .source-badge {background:white;border:0;overflow:hidden}
+.daily-digest .news-title {color:#101512;font-weight:800;display:block}
+.digest-heading {display:block;color:#006145;font-size:12px;letter-spacing:.04em;margin-bottom:3px}
+.daily-digest .news-source {color:#005441}
+.daily-digest .news-context {display:none}

@@ -455,6 +455,22 @@ function createNewsCard(item) {
   actions.append(favorite);
   bottom.append(meta,actions); body.append(bottom);
   if(links.length){ const mediaActions=document.createElement('div'); mediaActions.className='news-media-actions'; links.forEach((link)=>{ const action=document.createElement('a'); action.className='read-button'; action.href=link.url; action.target='_blank'; action.rel='noopener noreferrer'; action.textContent=mediaActionLabel(link); mediaActions.append(action); }); body.append(mediaActions); }
+  if(item.source_id==='sempre-penya-resum' && href){
+    card.classList.add('daily-digest');
+    card.style.setProperty('--accent','#005441');
+    sourceBadge.dataset.sourceLogoChecked='1';
+    const cup=document.createElement('img');
+    cup.src='/resum/tassa-192.png'; cup.alt=''; cup.width=32; cup.height=32;
+    sourceBadge.replaceChildren(cup);
+    const heading=document.createElement('span');
+    heading.className='digest-heading';
+    heading.textContent='LA PENYA EN 2 MINUTS';
+    title.textContent=title.textContent.replace(/^La Penya en 2 minuts\s*[·—–-]\s*/i,'');
+    title.prepend(heading);
+    body.querySelector('.read-button').textContent='Llegeix el resum';
+    tag.textContent='Resum diari';
+    icon.remove();
+  }
   card.append(rail,body); return card;
 }
 
